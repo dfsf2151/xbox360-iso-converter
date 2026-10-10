@@ -74,19 +74,3 @@ The script downloads prebuilt release binaries (no compiling) and produces `Xbox
 | [extract-xiso](https://github.com/XboxDev/extract-xiso) | ISO extraction | BSD-style |
 | [python-appimage](https://github.com/niess/python-appimage) | Bundled Python with Tk | PSF |
 | [appimagetool](https://github.com/AppImage/appimagetool) | AppImage packaging | MIT |
-
----
-
-<div dir="rtl">
-
-## بالعربي
-
-**محوّل ألعاب Xbox 360 للينكس.** يحوّل ملف ISO إلى صيغة **GOD** (المستحسنة للفلاشة و Aurora) أو إلى مجلد **XEX**، بثلاث ضغطات.
-
-- ملف واحد، **ما يحتاج تثبيت**، ويشتغل على أغلب توزيعات لينكس.
-- **يكتشف الفلاشة تلقائياً** ويحفظ اللعبة في المسار الصحيح.
-- يدعم ألعاب XGD2 و XGD3 وألعاب Xbox الأصلي.
-
-**طريقة الاستخدام:** نزّل الملف من صفحة الإصدارات، اضغط عليه كليك يمين ← خصائص ← اسمح بتشغيله كبرنامج، افتحه، اختر ملف ISO، ثم اضغط **Convert**.
-
-</div>
