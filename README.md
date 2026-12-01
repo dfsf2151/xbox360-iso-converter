@@ -29,6 +29,22 @@
 - **Works on most Linux distributions:** Ubuntu 22.04+, Debian 12+, Fedora 35+, Linux Mint 21+, Arch, openSUSE Tumbleweed, and anything else with glibc 2.34 or newer.
 - Supports XGD2 and XGD3 images, plus original Xbox ISOs.
 
+### GOD back to ISO
+
+Choose **ISO (from a GOD package)** and pick the GOD game folder: the `<TitleID>` folder, the `00007000`
+folder, the header file, or its `.data` folder all work. The app checks every block against the package's SHA-1
+hash tables, warns you if the package is damaged, and writes `<Game name>.iso` (by default to `~/Xbox360`).
+
+The ISO holds the game partition, which is all a GOD package carries: extract-xiso, Xenia and the **XEX folder**
+mode read it. It is not a byte-for-byte copy of the retail disc, since the disc's video partition is not in the
+package.
+
+It also works from a terminal, without the window:
+
+```bash
+python3 god2iso.py ~/Downloads/4541080F ~/Xbox360/
+```
+
 ## Quick start
 
 1. Download **`Xbox360-ISO-Converter-x86_64.AppImage`** from the [Releases](../../releases) page.
@@ -72,5 +88,6 @@ The script downloads prebuilt release binaries (no compiling) and produces `Xbox
 | --- | --- | --- |
 | [iso2god-rs](https://github.com/iliazeus/iso2god-rs) | ISO → GOD conversion | MIT |
 | [extract-xiso](https://github.com/XboxDev/extract-xiso) | ISO extraction | BSD-style |
+| `god2iso.py` (part of this app) | GOD → ISO conversion | — |
 | [python-appimage](https://github.com/niess/python-appimage) | Bundled Python with Tk | PSF |
 | [appimagetool](https://github.com/AppImage/appimagetool) | AppImage packaging | MIT |

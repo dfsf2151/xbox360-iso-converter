@@ -25,7 +25,7 @@ A=AppDir
 rm -f $A/AppRun $A/python*.desktop $A/python.png $A/.DirIcon
 mkdir -p $A/usr/bin $A/usr/share/x360
 install -m755 dl/iso2god dl/xiso/extract-xiso $A/usr/bin/
-install -m755 xbox360-iso-gui.py $A/usr/share/x360/
+install -m755 xbox360-iso-gui.py god2iso.py $A/usr/share/x360/
 cp dl/xiso/LICENSE.TXT $A/usr/share/x360/extract-xiso-LICENSE.txt
 cp packaging/iso2god-LICENSE.txt $A/usr/share/x360/
 install -m755 packaging/AppRun $A/

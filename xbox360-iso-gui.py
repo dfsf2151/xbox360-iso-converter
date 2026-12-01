@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Simple window for converting Xbox 360 ISOs to GOD or an extracted XEX folder."""
+"""Simple window for converting Xbox 360 ISOs to GOD or an extracted XEX folder, and GOD packages back to ISO."""
 import os, re, shutil, subprocess, sys, threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-BIN = os.environ.get("X360_BIN") or os.path.dirname(os.path.realpath(__file__))
-TOOLS = {"god": os.path.join(BIN, "iso2god"), "xex": os.path.join(BIN, "extract-xiso")}
+HERE = os.path.dirname(os.path.realpath(__file__))
+BIN = os.environ.get("X360_BIN") or HERE
+TOOLS = {"god": os.path.join(BIN, "iso2god"), "xex": os.path.join(BIN, "extract-xiso"),
+         "iso": os.path.join(HERE, "god2iso.py")}
 
 
 def usb_root():
@@ -20,7 +22,7 @@ def usb_root():
 
 def default_dest(mode):
     usb = usb_root()
-    if not usb:
+    if not usb or mode == "iso":                     # an ISO is for the PC (extract it, patch it ...)
         return os.path.expanduser("~/Xbox360")
     return os.path.join(usb, "Content", "0000000000000000") if mode == "god" else os.path.join(usb, "Games")
 
@@ -59,7 +61,8 @@ class App(tk.Tk):
         f.grid(sticky="nsew")
         f.columnconfigure(1, weight=1)
 
-        ttk.Label(f, text="ISO file:").grid(row=0, column=0, sticky="w", pady=4)
+        self.src_label = tk.StringVar(value="ISO file:")
+        ttk.Label(f, textvariable=self.src_label).grid(row=0, column=0, sticky="w", pady=4)
         self.iso = tk.StringVar(value=iso or "")
         ttk.Entry(f, textvariable=self.iso, width=52).grid(row=0, column=1, sticky="ew", padx=6)
         ttk.Button(f, text="Browse…", command=self.pick_iso).grid(row=0, column=2)
@@ -72,6 +75,8 @@ class App(tk.Tk):
                         variable=self.mode, command=self.mode_changed).pack(side="left")
         ttk.Radiobutton(modes, text="XEX folder", value="xex",
                         variable=self.mode, command=self.mode_changed).pack(side="left", padx=16)
+        ttk.Radiobutton(modes, text="ISO  (from a GOD package)", value="iso",
+                        variable=self.mode, command=self.mode_changed).pack(side="left")
 
         ttk.Label(f, text="Save to:").grid(row=2, column=0, sticky="w", pady=4)
         self.dest = tk.StringVar(value=default_dest("god"))
@@ -90,7 +95,13 @@ class App(tk.Tk):
             self.status.set("Ready.")
 
     def pick_iso(self):
-        p = ask_file("Choose ISO", initial=os.path.expanduser("~/Downloads"))
+        if self.mode.get() == "iso":                 # a GOD package is a folder (header file + .data folder)
+            usb = usb_root()
+            start = os.path.join(usb, "Content", "0000000000000000") if usb else os.path.expanduser("~/Downloads")
+            p = ask_file("Choose the GOD game folder", directory=True,
+                         initial=start if os.path.isdir(start) else os.path.expanduser("~"))
+        else:
+            p = ask_file("Choose ISO", initial=os.path.expanduser("~/Downloads"))
         if p:
             self.iso.set(p)
             self.status.set("Ready.")
@@ -102,21 +113,31 @@ class App(tk.Tk):
             self.dest_custom = True
 
     def mode_changed(self):
+        mode = self.mode.get()
+        self.src_label.set("GOD folder:" if mode == "iso" else "ISO file:")
         if not self.dest_custom:
-            self.dest.set(default_dest(self.mode.get()))
+            self.dest.set(default_dest(mode))
+        if not self.proc:
+            self.status.set("Choose the GOD game folder." if mode == "iso" else "Choose an ISO file.")
 
     def start(self):
         if self.proc:  # running -> cancel
             self.proc.terminate()
             return
         iso, dest, mode = self.iso.get().strip(), self.dest.get().strip(), self.mode.get()
-        if not os.path.isfile(iso):
+        if mode == "iso" and not os.path.exists(iso):
+            messagebox.showerror("Error", "Choose the GOD game folder (the one with the .data folder, or any folder above it).")
+            return
+        if mode != "iso" and not os.path.isfile(iso):
             messagebox.showerror("Error", "Choose a valid ISO file.")
             return
         os.makedirs(dest, exist_ok=True)
-        name = os.path.splitext(os.path.basename(iso))[0]
+        name = os.path.splitext(os.path.basename(iso.rstrip("/")))[0]
         if mode == "god":
             cmd = [TOOLS["god"], iso, dest]
+            self.out = dest
+        elif mode == "iso":
+            cmd = [sys.executable, "-u", TOOLS["iso"], iso, dest.rstrip("/") + "/"]
             self.out = dest
         else:
             self.out = os.path.join(dest, name)
@@ -139,6 +160,12 @@ class App(tk.Tk):
             if m:
                 done, total = int(m[1]), int(m[2])
                 self.after(0, self.progress, done * 100 / total, f"Writing part {done}/{total}")
+            m = re.match(r"PROGRESS (\d+)/(\d+)", line)
+            if m:
+                done, total = int(m[1]), max(1, int(m[2]))
+                self.after(0, self.progress, done * 100 / total, f"Writing ISO … {done * 100 // total}%")
+            if line.startswith("DONE: "):
+                self.out = line[6:].strip()
         rc = self.proc.wait()
         subprocess.run(["sync"])
         self.after(0, self.finished, rc)
@@ -155,6 +182,10 @@ class App(tk.Tk):
         if rc == 0:
             self.status.set("Done ✓")
             messagebox.showinfo("Done", f"Game saved to:\n{self.out}")
+        elif rc == 3:                                # god2iso: written, but blocks failed their hash check
+            self.status.set("Done, but the GOD package is damaged.")
+            messagebox.showwarning("Damaged package", f"ISO saved to:\n{self.out}\n\n"
+                                   + "\n".join(l for l in self.log if "hash" in l.lower())[-600:])
         elif rc < 0:
             self.status.set("Cancelled.")
         else:
